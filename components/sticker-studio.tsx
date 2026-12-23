@@ -81,13 +81,16 @@ export function StickerStudio({ data, family, filename }: { data: StickerData; f
 
   useEffect(() => {
     let alive = true;
+    // Only the real font. next/font lists an Arial-based fallback after it, and
+    // on Android, which has no Arial, waiting for that one always fails.
+    const [webFont] = family.split(",");
     Promise.all([
       loadImage("/sticker/background.webp"),
       loadImage("/sticker/background-blur.webp"),
       loadImage("/sticker/texture.webp"),
       // Canvas text doesn't trigger font loading by itself.
-      document.fonts.load(`700 96px ${family}`),
-      document.fonts.load(`400 40px ${family}`),
+      document.fonts.load(`700 96px ${webFont}`),
+      document.fonts.load(`400 40px ${webFont}`),
     ])
       .then(([background, blurred, texture]) => {
         if (!alive) return;
