@@ -105,10 +105,11 @@ well under rate limits and makes the UI fast. SWR handles client-side revalidati
 - **Run stats** (`lib/stats/runs.ts`): pace at HR 145 (easy runs only, avg HR 135–152),
   decoupling (easy runs of 55+ minutes only), weekly km, records.
 - **Stats stickers** (`/activities/[id]/stiker`, `lib/sticker/`): 11 layouts drawn on a
-  canvas in the browser, geometry taken from the owner's Figma frames (980 units). The
-  background and its blurred copy are exports of that file. Only the route's shape
-  reaches the browser, never coordinates. `/api/avatar` proxies the owner's Strava photo;
-  a photo picked on the device stays in localStorage and wins.
+  canvas in the browser, in two looks: transparent and content-sized (`clear.ts`, the
+  default) and green 980 × 980 cards (`draw.ts`). Geometry comes from the owner's Figma
+  frames. Only the route's shape reaches the browser, never coordinates. `/api/avatar`
+  proxies the owner's Strava photo; a photo picked on the device stays in localStorage
+  and wins. Await only the real web font: Android has no Arial for the fallback.
 - **Shoes** (`/gear`): km per Strava shoe. **Archive** (`/arsip`): old rides, read-only.
   Rides never count toward any running number.
 

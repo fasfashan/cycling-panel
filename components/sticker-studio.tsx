@@ -2,12 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { availableStickers, drawSticker, makeCanvas } from "@/lib/sticker/draw";
+import { drawClear } from "@/lib/sticker/clear";
+import { availableStickers, drawGreen, makeCanvas } from "@/lib/sticker/draw";
 import type { Assets, Place, Sticker } from "@/lib/sticker/draw";
 import type { StickerData } from "@/lib/sticker/data";
 import { cn } from "@/lib/utils";
 
-const EXPORT_PX = 1080;
+type Look = "transparan" | "hijau";
+const LOOKS: { id: Look; name: string }[] = [
+  { id: "transparan", name: "Transparan" },
+  { id: "hijau", name: "Hijau" },
+];
+/** Longest side of the saved image. */
+const EXPORT_PX: Record<Look, number> = { transparan: 1600, hijau: 1080 };
+const PREVIEW_PX = 1080;
 const THUMB_PX = 240;
 const AVATAR_PX = 256;
 const AVATAR_KEY = "stiker-avatar";
@@ -57,20 +65,27 @@ async function loadAvatar(): Promise<HTMLImageElement | null> {
   return loadImage("/api/avatar").catch(() => null);
 }
 
-type CanvasProps = { sticker: Sticker; data: StickerData; place: Place; assets: Assets; size: number; className?: string };
+type Drawing = { look: Look; sticker: Sticker; data: StickerData; place: Place; assets: Assets; px: number };
 
-function StickerCanvas({ sticker, data, place, assets, size, className }: CanvasProps) {
+function draw(canvas: HTMLCanvasElement, { look, sticker, px, ...scene }: Drawing) {
+  if (look === "hijau") drawGreen(canvas, sticker, scene, px);
+  else drawClear(canvas, sticker.id, scene, px);
+}
+
+function StickerCanvas({ look, sticker, data, place, assets, px }: Drawing) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (ref.current) drawSticker(ref.current, sticker, data, place, assets);
-  }, [sticker, data, place, assets, size]);
-  return <canvas ref={ref} width={size} height={size} aria-hidden className={cn("block aspect-square w-full", className)} />;
+    if (ref.current) draw(ref.current, { look, sticker, data, place, assets, px });
+  }, [look, sticker, data, place, assets, px]);
+  // The drawing sets the canvas size; transparent stickers aren't square.
+  return <canvas ref={ref} aria-hidden className="block size-full object-contain" />;
 }
 
 export function StickerStudio({ data, family, filename }: { data: StickerData; family: string; filename: string }) {
   const stickers = useMemo(() => availableStickers(data), [data]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState<Sticker>(stickers[0]);
+  const [look, setLook] = useState<Look>("transparan");
   const [images, setImages] = useState<Omit<Assets, "avatar"> | null>(null);
   /** Undefined while Strava is still answering, null when there is none. */
   const [avatar, setAvatar] = useState<HTMLImageElement | null | undefined>(undefined);
@@ -90,6 +105,7 @@ export function StickerStudio({ data, family, filename }: { data: StickerData; f
       loadImage("/sticker/texture.webp"),
       // Canvas text doesn't trigger font loading by itself.
       document.fonts.load(`700 96px ${webFont}`),
+      document.fonts.load(`600 40px ${webFont}`),
       document.fonts.load(`400 40px ${webFont}`),
     ])
       .then(([background, blurred, texture]) => {
@@ -142,15 +158,15 @@ export function StickerStudio({ data, family, filename }: { data: StickerData; f
   /** Drawn fresh at full size, whatever the preview shows. */
   function render(): Promise<Blob> {
     if (!assets) return Promise.reject(new Error("not ready"));
-    const [c] = makeCanvas(EXPORT_PX);
-    drawSticker(c, current, data, shownPlace, assets);
+    const [c] = makeCanvas(1);
+    draw(c, { look, sticker: current, data, place: shownPlace, assets, px: EXPORT_PX[look] });
     return toBlob(c);
   }
 
   async function save() {
     try {
       const blob = await render();
-      const file = new File([blob], `${filename}-${current.id}.png`, { type: "image/png" });
+      const file = new File([blob], `${filename}-${current.id}-${look}.png`, { type: "image/png" });
       // Phones get the share sheet (Instagram, Save Image); desktops a download.
       if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
@@ -198,12 +214,28 @@ export function StickerStudio({ data, family, filename }: { data: StickerData; f
 
   return (
     <div>
+      <div role="group" aria-label="Gaya stiker" className="mt-5 grid grid-cols-2 gap-1 rounded-md bg-surface p-1">
+        {LOOKS.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            aria-pressed={l.id === look}
+            onClick={() => {
+              setLook(l.id);
+              setMessage(null);
+            }}
+            className={cn("h-11 rounded text-sm font-medium", l.id === look ? "bg-raised text-foreground" : "text-muted-foreground")}
+          >
+            {l.name}
+          </button>
+        ))}
+      </div>
       <div
         role="img"
-        aria-label={`Stiker ${current.name}. ${spoken}`}
-        className="mx-auto mt-5 aspect-square w-full max-w-[min(100%,42dvh)] rounded-[4%] bg-surface"
+        aria-label={`Stiker ${current.name}, ${look}. ${spoken}`}
+        className={cn("mx-auto mt-4 aspect-square w-full max-w-[min(100%,34dvh)] rounded-[4%] bg-surface", look === "transparan" && "p-3")}
       >
-        {assets ? <StickerCanvas sticker={current} data={data} place={shownPlace} assets={assets} size={EXPORT_PX} /> : null}
+        {assets ? <StickerCanvas look={look} sticker={current} data={data} place={shownPlace} assets={assets} px={PREVIEW_PX} /> : null}
       </div>
       <p className="mt-3 text-center text-sm font-medium" aria-live="polite">
         {assets ? current.name : "Nyiapin stiker"}
@@ -225,7 +257,7 @@ export function StickerStudio({ data, family, filename }: { data: StickerData; f
             className={cn("size-[76px] shrink-0 snap-center rounded-lg p-1", s.id === current.id ? "ring-2 ring-foreground" : "opacity-70")}
           >
             <span className="block aspect-square rounded bg-surface">
-              {assets ? <StickerCanvas sticker={s} data={data} place={shownPlace} assets={assets} size={THUMB_PX} /> : null}
+              {assets ? <StickerCanvas look={look} sticker={s} data={data} place={shownPlace} assets={assets} px={THUMB_PX} /> : null}
             </span>
           </button>
         ))}

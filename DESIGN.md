@@ -103,16 +103,23 @@ konteks.
 
 ## Stiker statistik (`/activities/[id]/stiker`)
 
-Desain milik pemilik di Figma (section "Stiker background hijau", 980×980):
-background hijau bergaris, kartu kaca di tengah, avatar di pojok kartu. Ada 11
-stiker dengan data dan istilah yang sama seperti Strava, font Barlow Condensed.
-Background-nya ikut di gambar, jadi hasilnya tidak bergantung pada foto.
+Desain milik pemilik di Figma. Ada 11 stiker dengan data dan istilah yang sama
+seperti Strava, font Barlow Condensed, dalam dua gaya:
+
+- **Transparan** (default, section "Stiker transparan, semua versi"): tanpa
+  background, ukuran gambar mengikuti isi supaya angkanya tetap besar di story.
+  Teks putih dengan bayangan hitam tipis, label SemiBold
+- **Hijau** (section "Stiker background hijau", 980×980): background bergaris,
+  kartu kaca di tengah
+
+Aturan keduanya:
 
 - Data yang tidak ada (kalori, HR, rute) dihilangkan, bukan diisi nol
 - KM splits lebih dari 12 baris dibagi dua kolom
-- Avatar: foto yang dipilih di HP, lalu foto profil Strava, lalu tanpa avatar
+- Avatar: foto yang dipilih di HP, lalu foto profil Strava, lalu tanpa avatar.
+  Di gaya transparan, avatar menempati sudut rute yang kosong
 - Lokasi diketik sendiri, karena API Strava tidak memberikannya
-- Ganti warna: ekspor ulang `background.webp` dan `background-blur.webp` di `public/sticker/`
+- Ganti warna gaya hijau: ekspor ulang `background.webp` dan `background-blur.webp` di `public/sticker/`
 
 ## Motif identitas
 

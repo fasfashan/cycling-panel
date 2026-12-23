@@ -1,5 +1,6 @@
 /**
- * Stats stickers, drawn on a 2D canvas in the browser.
+ * Stats stickers, drawn on a 2D canvas in the browser. This file has the green
+ * cards and the shared drawing tools; the transparent ones are in clear.ts.
  *
  * Geometry is in the units of the owner's Figma frames (980 × 980) and the
  * numbers below are that file's own values. The green background is an export
@@ -13,7 +14,7 @@ const RADIUS = 37.5;
 const BORDER = 1.75;
 const AVATAR = 118.5;
 /** The avatar sits this far outside the card's top left corner. */
-const AVATAR_OUT = 43;
+export const AVATAR_OUT = 43;
 /** Barlow Condensed: Figma's automatic line height, and its baseline. */
 const LINE = 1.2;
 
@@ -27,7 +28,7 @@ export type Assets = {
   avatar: HTMLImageElement | null;
 };
 export type Place = { name: string; region: string };
-type Scene = { ctx: Ctx; data: StickerData; place: Place; assets: Assets };
+export type Scene = { ctx: Ctx; data: StickerData; place: Place; assets: Assets };
 
 export function makeCanvas(w: number, h = w): [HTMLCanvasElement, Ctx] {
   const c = document.createElement("canvas");
@@ -126,13 +127,13 @@ function drawGlass({ ctx, assets }: Scene, x: number, y: number, w: number, h: n
   ctx.restore();
 }
 
-const rounded = (w: number, h: number, r: number) => {
+export const rounded = (w: number, h: number, r: number) => {
   const p = new Path2D();
   p.roundRect(0, 0, w, h, r);
   return p;
 };
 
-function drawAvatar({ ctx, assets: { avatar } }: Scene, x: number, y: number, size: number) {
+export function drawAvatar({ ctx, assets: { avatar } }: Scene, x: number, y: number, size: number) {
   if (!avatar) return;
   const k = Math.max(size / avatar.naturalWidth, size / avatar.naturalHeight);
   const [w, h] = [avatar.naturalWidth * k, avatar.naturalHeight * k];
@@ -154,40 +155,41 @@ function card(scene: Scene, w: number, h: number): { x: number; y: number } {
 
 // ── Text ───────────────────────────────────────────────────────────────
 
-type Text = { size: number; bold?: boolean; align?: CanvasTextAlign; max?: number };
+type Weight = 400 | 600 | 700;
+type Text = { size: number; weight?: Weight; align?: CanvasTextAlign; max?: number };
 
-function font({ ctx, assets }: Scene, size: number, bold = false) {
-  ctx.font = `${bold ? 700 : 400} ${size}px ${assets.family}`;
+function font({ ctx, assets }: Scene, size: number, weight: Weight) {
+  ctx.font = `${weight} ${size}px ${assets.family}`;
 }
 
-function measure(scene: Scene, value: string, size: number, bold = false): number {
-  font(scene, size, bold);
+export function measure(scene: Scene, value: string, size: number, weight: Weight = 400): number {
+  font(scene, size, weight);
   return scene.ctx.measureText(value).width;
 }
 
 /** `y` is the top of the line box, as in Figma. Shrinks to fit `max`. */
-function text(scene: Scene, value: string, x: number, y: number, { size, bold, align = "left", max }: Text) {
+export function text(scene: Scene, value: string, x: number, y: number, { size, weight = 400, align = "left", max }: Text) {
   const { ctx } = scene;
-  const width = max ? measure(scene, value, size, bold) : 0;
-  font(scene, max && width > max ? (size * max) / width : size, bold);
+  const width = max ? measure(scene, value, size, weight) : 0;
+  font(scene, max && width > max ? (size * max) / width : size, weight);
   ctx.textAlign = align;
   ctx.fillStyle = "#fff";
   ctx.fillText(value, x, y + size);
 }
 
-const LABEL = 35;
+export const LABEL = 35;
 
 /** Label left, value right, both centered on a row of the value's height. */
-function statRows(scene: Scene, stats: StickerData["stats"], x: number, y: number, w: number, size: number, pitch: number) {
+export function statRows(scene: Scene, stats: StickerData["stats"], x: number, y: number, w: number, size: number, pitch: number, labelWeight: Weight = 400) {
   stats.forEach(({ label, value }, i) => {
     const top = y + i * pitch;
-    text(scene, label, x, top + ((size - LABEL) * LINE) / 2, { size: LABEL });
-    text(scene, value, x + w, top, { size, bold: true, align: "right", max: w - 130 });
+    text(scene, label, x, top + ((size - LABEL) * LINE) / 2, { size: LABEL, weight: labelWeight });
+    text(scene, value, x + w, top, { size, weight: 700, align: "right", max: w - 130 });
   });
 }
 
 /** Fits the route inside a box and centers it there. */
-function route({ ctx, data }: Scene, x: number, y: number, w: number, h: number, stroke: number) {
+export function route({ ctx, data }: Scene, x: number, y: number, w: number, h: number, stroke: number) {
   const shape = data.route;
   if (!shape) return;
   const k = Math.min(w / (shape.width || 1e-6), h / (shape.height || 1e-6));
@@ -209,6 +211,14 @@ function allStats(scene: Scene) {
   statRows(scene, stats, x + 68.85, y + 58.3, 469.8, 77.76, pitch);
 }
 
+/** Bar length per split: 1 for the fastest, exaggerated so differences show, like on Strava. */
+export function fastestShare(rows: StickerData["splits"]) {
+  const seconds = rows.map((r) => r.seconds);
+  const [fastest, slowest] = [Math.min(...seconds), Math.max(...seconds)];
+  const spread = Math.min(0.65, (slowest - fastest) * 0.0127);
+  return (r: { seconds: number }) => (slowest > fastest ? 1 - ((r.seconds - fastest) / (slowest - fastest)) * spread : 1);
+}
+
 function splits(scene: Scene) {
   const { ctx, data } = scene;
   const rows = data.splits;
@@ -220,31 +230,27 @@ function splits(scene: Scene) {
   const w = columns === 1 ? 655 : 860;
   const listH = (perColumn * 73 - 14) * k;
   const { x, y } = card(scene, w, 84 + 67 + 35 + listH + 63);
-  text(scene, "KM Splits", x + padX, y + 84, { size: 56, bold: true });
+  text(scene, "KM Splits", x + padX, y + 84, { size: 56, weight: 700 });
 
   const colW = (w - padX * 2 - gap * (columns - 1)) / columns;
-  const fastest = Math.min(...rows.map((r) => r.seconds));
-  const slowest = Math.max(...rows.map((r) => r.seconds));
-  // Differences are exaggerated so they can be seen, like on Strava.
-  const spread = Math.min(0.65, (slowest - fastest) * 0.0127);
+  const share = fastestShare(rows);
   const barMax = colW - (42 + 116) * Math.max(k, 0.8);
   rows.forEach((r, i) => {
     const left = x + padX + Math.floor(i / perColumn) * (colW + gap);
     const top = y + 186 + (i % perColumn) * 73 * k;
-    const share = slowest > fastest ? (r.seconds - fastest) / (slowest - fastest) : 0;
     text(scene, r.km, left, top + 8.4 * k, { size: LABEL * k });
-    ctx.fillStyle = r.seconds === fastest ? "#fff" : "rgba(255,255,255,0.5)";
+    ctx.fillStyle = share(r) === 1 ? "#fff" : "rgba(255,255,255,0.5)";
     ctx.beginPath();
-    ctx.roundRect(left + 42 * Math.max(k, 0.8), top + 19 * k, barMax * (1 - share * spread), 21 * k, 5.2 * k);
+    ctx.roundRect(left + 42 * Math.max(k, 0.8), top + 19 * k, barMax * share(r), 21 * k, 5.2 * k);
     ctx.fill();
-    text(scene, r.pace, left + colW, top, { size: 48.9 * k, bold: true, align: "right" });
+    text(scene, r.pace, left + colW, top, { size: 48.9 * k, weight: 700, align: "right" });
   });
 }
 
 function startTime(scene: Scene) {
   const { x, y } = card(scene, 655, 406);
   text(scene, "Start time", x + 74.2, y + 84, { size: LABEL });
-  text(scene, scene.data.start, x + 74.2, y + 126, { size: 192, bold: true });
+  text(scene, scene.data.start, x + 74.2, y + 126, { size: 192, weight: 700 });
 }
 
 function threeStats(scene: Scene) {
@@ -252,7 +258,7 @@ function threeStats(scene: Scene) {
   scene.data.stats.slice(0, 3).forEach(({ label, value }, i) => {
     const top = y + 84 + i * 198;
     text(scene, label, x + 64, top, { size: LABEL });
-    text(scene, value, x + 64, top + 28, { size: 120, bold: true, max: 527 });
+    text(scene, value, x + 64, top + 28, { size: 120, weight: 700, max: 527 });
   });
 }
 
@@ -263,7 +269,7 @@ function statGrid(scene: Scene) {
     const left = x + 64 + (i % 2) * 275.5;
     const top = y + 92 + Math.floor(i / 2) * 168;
     text(scene, label, left, top, { size: LABEL });
-    text(scene, value, left, top + 42, { size: 72, bold: true, max: 251 });
+    text(scene, value, left, top + 42, { size: 72, weight: 700, max: 251 });
   });
 }
 
@@ -280,7 +286,7 @@ function chips(scene: Scene) {
   const [H, PAD, GAP] = [107, 40, 16];
   const items = [{ label: "", value: date.full }, ...stats].map((s) => {
     const labelW = s.label ? measure(scene, s.label, 48) + 14 : 0;
-    return { ...s, labelW, w: PAD * 2 + labelW + measure(scene, s.value, 56, true) };
+    return { ...s, labelW, w: PAD * 2 + labelW + measure(scene, s.value, 56, 700) };
   });
   // The date shares its row with the avatar, the rest go in pairs.
   const rows = [items.slice(0, 1)];
@@ -295,7 +301,7 @@ function chips(scene: Scene) {
     for (const chip of row) {
       drawGlass(scene, x, y, chip.w, H, rounded(chip.w, H, H / 2), false);
       if (chip.label) text(scene, chip.label, x + PAD, y + 24.5, { size: 48 });
-      text(scene, chip.value, x + PAD + chip.labelW, y + 20, { size: 56, bold: true });
+      text(scene, chip.value, x + PAD + chip.labelW, y + 20, { size: 56, weight: 700 });
       x += chip.w + GAP;
     }
     y += H + GAP;
@@ -307,13 +313,13 @@ function routeThreeStats(scene: Scene) {
   route(scene, x + 56, y + 70.8, 543, 489, 7.86);
   const cols = scene.data.stats.slice(0, 3).map((s) => ({
     ...s,
-    w: Math.max(measure(scene, s.label, LABEL), measure(scene, s.value, 52.4, true)),
+    w: Math.max(measure(scene, s.label, LABEL), measure(scene, s.value, 52.4, 700)),
   }));
   const gap = (543.2 - cols.reduce((s, c) => s + c.w, 0)) / (cols.length - 1);
   let left = x + 55.9;
   for (const c of cols) {
     text(scene, c.label, left + c.w / 2, y + 616.6, { size: LABEL, align: "center" });
-    text(scene, c.value, left + c.w / 2, y + 662.1, { size: 52.4, bold: true, align: "center" });
+    text(scene, c.value, left + c.w / 2, y + 662.1, { size: 52.4, weight: 700, align: "center" });
     left += c.w + gap;
   }
 }
@@ -321,17 +327,16 @@ function routeThreeStats(scene: Scene) {
 function location(scene: Scene) {
   const { ctx, place } = scene;
   const { x, y } = card(scene, 655, place.region ? 336.6 : 258);
-  text(scene, place.name, x + 74.2, y + 76, { size: 104.8, bold: true, max: 506.5 });
+  text(scene, place.name, x + 74.2, y + 76, { size: 104.8, weight: 700, max: 506.5 });
   if (!place.region) return;
   ctx.fillStyle = "rgba(255,255,255,0.4)";
   ctx.fillRect(x + 74.2, y + 223, 506.5, 1.7);
   text(scene, place.region, x + 74.2, y + 245.7, { size: LABEL, max: 506.5 });
 }
 
-function dateTicket(scene: Scene) {
-  const { date } = scene.data;
-  const [w, h, r, teeth] = [426, 744, 48, 10];
-  const [x, y, base, step] = [(FRAME - w) / 2, (FRAME - h) / 2, h - 21.6, w / teeth];
+export function ticketPath(w: number, h: number): Path2D {
+  const [r, teeth] = [48, 10];
+  const [base, step] = [h - 21.6, w / teeth];
   const p = new Path2D();
   p.moveTo(0, r);
   p.quadraticCurveTo(0, 0, r, 0);
@@ -343,11 +348,18 @@ function dateTicket(scene: Scene) {
     p.lineTo(w - step * (i + 1), base);
   }
   p.closePath();
-  drawGlass(scene, x, y, w, h, p, false);
+  return p;
+}
+
+function dateTicket(scene: Scene) {
+  const { date } = scene.data;
+  const [w, h] = [426, 744];
+  const [x, y] = [(FRAME - w) / 2, (FRAME - h) / 2];
+  drawGlass(scene, x, y, w, h, ticketPath(w, h), false);
   const mid = { align: "center" as const, max: w - 72 };
   text(scene, date.month, FRAME / 2, y + 87.6, { size: 67.2, ...mid });
-  text(scene, date.day, FRAME / 2, y + 168.6, { size: 312, bold: true, ...mid });
-  text(scene, date.weekday, FRAME / 2, y + 542.6, { size: 76.8, bold: true, ...mid });
+  text(scene, date.day, FRAME / 2, y + 168.6, { size: 312, weight: 700, ...mid });
+  text(scene, date.weekday, FRAME / 2, y + 542.6, { size: 76.8, weight: 700, ...mid });
   drawAvatar(scene, x - AVATAR_OUT, y - AVATAR_OUT, AVATAR);
 }
 
@@ -384,8 +396,9 @@ export function availableStickers(data: StickerData): Sticker[] {
   });
 }
 
-/** Fills a square canvas; its size decides the resolution. */
-export function drawSticker(canvas: HTMLCanvasElement, sticker: Sticker, data: StickerData, place: Place, assets: Assets) {
+/** The green card on a square canvas, `px` wide. */
+export function drawGreen(canvas: HTMLCanvasElement, sticker: Sticker, { data, place, assets }: Omit<Scene, "ctx">, px: number) {
+  canvas.width = canvas.height = px;
   const ctx = canvas.getContext("2d")!;
   const k = canvas.width / FRAME;
   ctx.setTransform(k, 0, 0, k, 0, 0);

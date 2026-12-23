@@ -11,7 +11,7 @@ import { stickerData } from "@/lib/sticker/data";
 export const dynamic = "force-dynamic";
 
 // From the owner's sticker design; only this page uses it.
-const barlow = Barlow_Condensed({ subsets: ["latin"], weight: ["400", "700"], display: "swap" });
+const barlow = Barlow_Condensed({ subsets: ["latin"], weight: ["400", "600", "700"], display: "swap" });
 
 export default async function StickerPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
