@@ -106,9 +106,10 @@ konteks.
 Desain milik pemilik di Figma. Ada 11 stiker dengan data dan istilah yang sama
 seperti Strava, font Barlow Condensed, dalam dua gaya:
 
-- **Transparan** (default, section "Stiker transparan, semua versi"): tanpa
+- **Transparan** (default, section "Stiker transparan, angka pixel 5x7"): tanpa
   background, ukuran gambar mengikuti isi supaya angkanya tetap besar di story.
-  Teks putih dengan bayangan hitam tipis, label SemiBold
+  Angka pixel 5×7 yang digambar sendiri, label dan satuan SemiBold, semuanya
+  putih dengan bayangan hitam tipis. Tanggal di chip tetap Barlow Condensed
 - **Hijau** (section "Stiker background hijau", 980×980): background bergaris,
   kartu kaca di tengah
 

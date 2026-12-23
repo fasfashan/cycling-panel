@@ -3,12 +3,14 @@
  * background or glass. Each canvas is only as big as its content, so the
  * numbers stay large once the sticker is pasted on a story.
  *
- * Sizes come from the owner's Figma section "Stiker transparan, semua versi".
+ * Sizes come from the owner's Figma section "Stiker transparan, angka pixel 5x7".
  */
 import {
-  AVATAR_OUT, LABEL, drawAvatar, fastestShare, makeCanvas, measure, route, rounded, statRows, text, ticketPath,
+  AVATAR_OUT, LABEL, drawAvatar, fastestShare, makeCanvas, measure, route, rounded, text, ticketPath,
 } from "./draw";
 import type { Scene } from "./draw";
+import type { Stat } from "./data";
+import { pixelText, pixelWidth } from "./pixel";
 
 /** Leaves room for the shadow. */
 const PAD = 24;
@@ -21,6 +23,15 @@ type Layout = { w: number; h: number; paint: () => void };
 const headH = (s: Scene) => (s.assets.avatar ? 116 : 0);
 const head = (s: Scene) => drawAvatar(s, PAD, PAD, 96);
 
+/** Label left, value right, both centered on a row. */
+function statRows(s: Scene, stats: Stat[], x: number, y: number, w: number, p: number, rowH: number, pitch: number) {
+  stats.forEach(({ label, value }, i) => {
+    const middle = y + i * pitch + rowH / 2;
+    text(s, label, x, middle - 21, { size: LABEL, weight: SEMI });
+    pixelText(s, value, x + w, middle + p * 3.5, { p, align: "right", max: w - 130 });
+  });
+}
+
 function allStats(s: Scene): Layout {
   const { stats } = s.data;
   const top = PAD + headH(s);
@@ -29,7 +40,7 @@ function allStats(s: Scene): Layout {
     h: top + stats.length * 97 - 4 + PAD,
     paint: () => {
       head(s);
-      statRows(s, stats, PAD, top, 420, 77.76, 97, SEMI);
+      statRows(s, stats, PAD, top, 420, 8, 93, 97);
     },
   };
 }
@@ -38,13 +49,13 @@ function threeStats(s: Scene): Layout {
   const stats = s.data.stats.slice(0, 3);
   const top = PAD + headH(s);
   return {
-    w: Math.max(...stats.map((x) => measure(s, x.value, 120, BOLD))) + PAD * 2,
-    h: top + stats.length * 166 - 4 + PAD,
+    w: Math.max(...stats.map((x) => pixelWidth(s, x.value, 12))) + PAD * 2,
+    h: top + stats.length * 172 - 32 + PAD,
     paint: () => {
       head(s);
       stats.forEach(({ label, value }, i) => {
-        text(s, label, PAD, top + i * 166, { size: LABEL, weight: SEMI });
-        text(s, value, PAD, top + i * 166 + 38, { size: 120, weight: BOLD });
+        text(s, label, PAD, top + i * 172, { size: LABEL, weight: SEMI });
+        pixelText(s, value, PAD, top + i * 172 + 140, { p: 12 });
       });
     },
   };
@@ -55,13 +66,13 @@ function statGrid(s: Scene): Layout {
   const top = PAD + headH(s);
   return {
     w: 500 + PAD * 2,
-    h: top + Math.ceil(stats.length / 2) * 140 - 12 + PAD,
+    h: top + Math.ceil(stats.length / 2) * 131 - 28 + PAD,
     paint: () => {
       head(s);
       stats.forEach(({ label, value }, i) => {
-        const [x, y] = [PAD + (i % 2) * 262, top + Math.floor(i / 2) * 140];
+        const [x, y] = [PAD + (i % 2) * 262, top + Math.floor(i / 2) * 131];
         text(s, label, x, y, { size: LABEL, weight: SEMI });
-        text(s, value, x, y + 42, { size: 72, weight: BOLD, max: 238 });
+        pixelText(s, value, x, y + 103, { p: 7, max: 238 });
       });
     },
   };
@@ -87,9 +98,9 @@ function splits(s: Scene): Layout {
         text(s, r.km, x, y + 8.4, { size: LABEL, weight: SEMI });
         s.ctx.fillStyle = share(r) === 1 ? "#fff" : "rgba(255,255,255,0.7)";
         s.ctx.beginPath();
-        s.ctx.roundRect(x + 42, y + 19, 348 * share(r), 21, 5.2);
+        s.ctx.roundRect(x + 42, y + 19, 298 * share(r), 21, 5.2);
         s.ctx.fill();
-        text(s, r.pace, x + colW, y, { size: 48.9, weight: BOLD, align: "right" });
+        pixelText(s, r.pace, x + colW, y + 50.5, { p: 6, align: "right" });
       });
     },
   };
@@ -98,12 +109,12 @@ function splits(s: Scene): Layout {
 function startTime(s: Scene): Layout {
   const x = PAD + (s.assets.avatar ? 146 : 0);
   return {
-    w: x + measure(s, s.data.start, 192, BOLD) + PAD,
-    h: 293,
+    w: x + pixelWidth(s, s.data.start, 20) + PAD,
+    h: 244,
     paint: () => {
-      drawAvatar(s, PAD, (293 - 118) / 2, 118);
+      drawAvatar(s, PAD, (244 - 118) / 2, 118);
       text(s, "Start time", x, PAD, { size: LABEL, weight: SEMI });
-      text(s, s.data.start, x, PAD + 14, { size: 192, weight: BOLD });
+      pixelText(s, s.data.start, x, PAD + 196, { p: 20 });
     },
   };
 }
@@ -127,9 +138,10 @@ function location(s: Scene): Layout {
 function chips(s: Scene): Layout {
   const { stats, date } = s.data;
   const [H, INSET, GAP] = [113, 39, 12];
+  // The date mixes letters and digits, so it stays in the web font.
   const items = [{ label: "", value: date.full }, ...stats].map((c) => {
     const labelW = c.label ? measure(s, c.label, 48, SEMI) + 14 : 0;
-    return { ...c, labelW, w: INSET * 2 + labelW + measure(s, c.value, 56, BOLD) };
+    return { ...c, labelW, w: INSET * 2 + labelW + (c.label ? pixelWidth(s, c.value, 6) : measure(s, c.value, 56, BOLD)) };
   });
   const rows = [items.slice(0, 1)];
   for (let i = 1; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
@@ -149,8 +161,10 @@ function chips(s: Scene): Layout {
           s.ctx.lineWidth = 3;
           s.ctx.stroke(rounded(c.w - 3, H - 3, (H - 3) / 2));
           s.ctx.restore();
-          if (c.label) text(s, c.label, x + INSET, y + 27.5, { size: 48, weight: SEMI });
-          text(s, c.value, x + INSET + c.labelW, y + 23, { size: 56, weight: BOLD });
+          if (c.label) {
+            text(s, c.label, x + INSET, y + 27.5, { size: 48, weight: SEMI });
+            pixelText(s, c.value, x + INSET + c.labelW, y + H / 2 + 21, { p: 6 });
+          } else text(s, c.value, x + INSET, y + 23, { size: 56, weight: BOLD });
           x += c.w + GAP;
         }
       });
@@ -202,28 +216,29 @@ function routeAllStats(s: Scene): Layout {
     h,
     paint: () => {
       box.paint(PAD, (h - box.h) / 2);
-      statRows(s, stats, PAD + box.w + 48, (h - listH) / 2, 341, 58.8, 82.76, SEMI);
+      statRows(s, stats, PAD + box.w + 48, (h - listH) / 2, 341, 7, 71, 82.76);
     },
   };
 }
 
 function routeThreeStats(s: Scene): Layout {
   const box = routeBox(s, 544, 489, 8, 96);
-  const [rowW, top] = [560, PAD + box.h + 24];
+  const [gap, top] = [40, PAD + box.h + 24];
   const cols = s.data.stats.slice(0, 3).map((c) => ({
     ...c,
-    w: Math.max(measure(s, c.label, LABEL, SEMI), measure(s, c.value, 52.4, BOLD)),
+    w: Math.max(measure(s, c.label, LABEL, SEMI), pixelWidth(s, c.value, 7)),
   }));
+  const rowW = cols.reduce((sum, c) => sum + c.w + gap, -gap);
+  const inner = Math.max(rowW, box.w);
   return {
-    w: rowW + PAD * 2,
-    h: top + 108.5 + PAD,
+    w: inner + PAD * 2,
+    h: top + 103 + PAD,
     paint: () => {
-      box.paint(PAD + (rowW - box.w) / 2, PAD);
-      const gap = (rowW - cols.reduce((sum, c) => sum + c.w, 0)) / (cols.length - 1);
-      let x = PAD;
+      box.paint(PAD + (inner - box.w) / 2, PAD);
+      let x = PAD + (inner - rowW) / 2;
       for (const c of cols) {
         text(s, c.label, x + c.w / 2, top, { size: LABEL, weight: SEMI, align: "center" });
-        text(s, c.value, x + c.w / 2, top + 45.5, { size: 52.4, weight: BOLD, align: "center" });
+        pixelText(s, c.value, x + c.w / 2, top + 103, { p: 7, align: "center" });
         x += c.w + gap;
       }
     },
@@ -246,9 +261,9 @@ function dateTicket(s: Scene): Layout {
       s.ctx.stroke(ticketPath(w, h));
       s.ctx.restore();
       const mid = { align: "center" as const, max: w - 72 };
-      text(s, date.month, out + w / 2, out + 87.6, { size: 67.2, weight: SEMI, ...mid });
-      text(s, date.day, out + w / 2, out + 168.6, { size: 312, weight: BOLD, ...mid });
-      text(s, date.weekday, out + w / 2, out + 542.6, { size: 76.8, weight: BOLD, ...mid });
+      text(s, date.month, out + w / 2, out + 132.8, { size: 67.2, weight: SEMI, ...mid });
+      pixelText(s, date.day, out + w / 2, out + 453.4, { p: 28, ...mid });
+      text(s, date.weekday, out + w / 2, out + 497.4, { size: 76.8, weight: BOLD, ...mid });
       drawAvatar(s, PAD, PAD, 118);
     },
   };

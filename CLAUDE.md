@@ -106,7 +106,7 @@ well under rate limits and makes the UI fast. SWR handles client-side revalidati
   decoupling (easy runs of 55+ minutes only), weekly km, records.
 - **Stats stickers** (`/activities/[id]/stiker`, `lib/sticker/`): 11 layouts drawn on a
   canvas in the browser, in two looks: transparent and content-sized (`clear.ts`, the
-  default) and green 980 × 980 cards (`draw.ts`). Geometry comes from the owner's Figma
+  default; its 5×7 pixel digits are in `pixel.ts`) and green 980 × 980 cards (`draw.ts`). Geometry comes from the owner's Figma
   frames. Only the route's shape reaches the browser, never coordinates. `/api/avatar`
   proxies the owner's Strava photo; a photo picked on the device stays in localStorage
   and wins. Await only the real web font: Android has no Arial for the fallback.

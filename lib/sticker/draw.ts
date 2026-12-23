@@ -180,10 +180,10 @@ export function text(scene: Scene, value: string, x: number, y: number, { size, 
 export const LABEL = 35;
 
 /** Label left, value right, both centered on a row of the value's height. */
-export function statRows(scene: Scene, stats: StickerData["stats"], x: number, y: number, w: number, size: number, pitch: number, labelWeight: Weight = 400) {
+function statRows(scene: Scene, stats: StickerData["stats"], x: number, y: number, w: number, size: number, pitch: number) {
   stats.forEach(({ label, value }, i) => {
     const top = y + i * pitch;
-    text(scene, label, x, top + ((size - LABEL) * LINE) / 2, { size: LABEL, weight: labelWeight });
+    text(scene, label, x, top + ((size - LABEL) * LINE) / 2, { size: LABEL });
     text(scene, value, x + w, top, { size, weight: 700, align: "right", max: w - 130 });
   });
 }
