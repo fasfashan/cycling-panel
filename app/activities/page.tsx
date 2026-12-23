@@ -1,55 +1,46 @@
 import { AppShell } from "@/components/app-shell";
-import { EmptyState, RideRow, rideDay } from "@/components/panel";
-import type { Activity } from "@/lib/db/schema";
-import { getAllActivities } from "@/lib/stats/activities";
-import { kmFromMeters, localDateLabel, weekRangeLabel } from "@/lib/format";
-import { mondayOf } from "@/lib/stats/planner";
-import { getRecordBook } from "@/lib/stats/records";
+import { EmptyState, PageTitle, RunRow } from "@/components/panel";
+import { fmtNum, kmFromMeters, localDateLabel, weekRangeLabel } from "@/lib/format";
+import { getRuns, runRecords, sumKm } from "@/lib/stats/runs";
+import type { Run } from "@/lib/stats/runs";
+import { mondayOf } from "@/lib/week";
 
 export const dynamic = "force-dynamic";
 
-export default async function RidesPage() {
-  const [rides, book] = await Promise.all([getAllActivities(), getRecordBook()]); // rides newest first
+export default async function RunsPage() {
+  const runs = await getRuns();
 
-  if (rides.length === 0) {
+  if (runs.length === 0) {
     return (
       <AppShell>
-        <EmptyState
-          title="Belum ada ride"
-          body="Ride dari Strava otomatis masuk ke sini setelah lo upload."
-        />
+        <EmptyState title="Belum ada lari" body="Lari dari Strava otomatis masuk ke sini setelah lo upload." />
       </AppShell>
     );
   }
 
-  const weeks = new Map<number, Activity[]>();
-  for (const r of rides) {
-    const mon = mondayOf(rideDay(r));
-    if (!weeks.has(mon)) weeks.set(mon, []);
-    weeks.get(mon)!.push(r);
+  const { byRun } = runRecords(runs);
+  const latest = runs[runs.length - 1];
+  const weeks = new Map<number, Run[]>();
+  for (const r of [...runs].reverse()) {
+    const mon = mondayOf(r.day);
+    weeks.set(mon, [...(weeks.get(mon) ?? []), r]);
   }
-  const totalM = rides.reduce((sum, r) => sum + r.distanceM, 0);
-  const first = rides[rides.length - 1];
+  const totalM = runs.reduce((sum, r) => sum + r.distanceM, 0);
 
   return (
     <AppShell>
-      <h1 className="text-[28px] font-bold tracking-tight">Rides</h1>
-      <p className="mt-1 text-sm tabular-nums text-muted-foreground">
-        {rides.length} ride · {kmFromMeters(totalM)} km sejak {localDateLabel(first.startLocal)}
-      </p>
-
+      <PageTitle
+        title="Lari"
+        sub={`${runs.length} lari, ${kmFromMeters(totalM)} km sejak ${localDateLabel(runs[0].startLocal)}`}
+      />
       {[...weeks.entries()].map(([mon, list]) => (
-        <section key={mon} aria-labelledby={`week-${mon}`}>
-          <div className="sticky top-14 z-10 -mx-4 mt-6 flex items-baseline justify-between bg-background/95 px-4 py-2 backdrop-blur">
-            <h2 id={`week-${mon}`} className="font-sans text-sm font-semibold">
-              {weekRangeLabel(mon)}
-            </h2>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {kmFromMeters(list.reduce((sum, r) => sum + r.distanceM, 0))} km · {list.length} ride
-            </span>
+        <section key={mon} aria-labelledby={`week-${mon}`} className="mt-8">
+          <div className="sticky top-0 z-10 -mx-4 flex items-baseline justify-between bg-background px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top))]">
+            <h2 id={`week-${mon}`} className="font-sans text-sm font-semibold">{weekRangeLabel(mon)}</h2>
+            <span className="text-sm tabular-nums text-muted-foreground">{fmtNum(sumKm(list))} km</span>
           </div>
           {list.map((r) => (
-            <RideRow key={r.id} ride={r} prCount={book.byRide.get(r.id)?.length ?? 0} />
+            <RunRow key={r.id} run={r} prCount={byRun.get(r.id)?.length ?? 0} latest={r.id === latest.id} />
           ))}
         </section>
       ))}

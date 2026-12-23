@@ -47,6 +47,11 @@ export type StravaGear = {
   retired?: boolean;
 };
 
+/** GET /athlete. Without a photo Strava sends a relative placeholder path. */
+export type StravaAthlete = {
+  profile?: string;
+};
+
 /** Webhook event payload (POST). */
 export type StravaWebhookEvent = {
   object_type: "activity" | "athlete";

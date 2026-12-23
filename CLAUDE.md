@@ -7,24 +7,15 @@ writing or modifying code.
 
 ## 1. Project Overview
 
-A **personal, single-user cycling dashboard** that pulls the owner's Strava data,
-displays it as an auto-updating web app, and adds coaching/maintenance features that
-Strava itself doesn't provide.
+A **personal, single-user running dashboard** ("Pasa Berlari"; the repo keeps its old
+name, cycling-panel). It pulls the owner's Strava data and shows today's session, a
+44-week program, and aerobic progress. It was a cycling dashboard until 23 Dec 2026.
 
-- **Owner / sole user:** Muhamad Fasha Fadillah (early-stage beginner cyclist, Bogor/Depok, Indonesia)
-- **Goal:** A web dashboard that updates automatically whenever a new ride is uploaded
-  to Strava — no manual refresh, no re-deploy.
-- **Deploy target:** Vercel.
-- **Status:** Greenfield. Building MVP first (see scope below).
-
-### Rider context (use this to shape features and copy)
-
-- Started cycling ~mid-June 2026. Very early base-building phase.
-- Bike: **Element Montreal URB** — 700C hybrid, Shimano CUES 1x9, hydraulic disc.
-- **No heart-rate, no power meter, no cadence sensor.** Metrics are GPS-derived only.
-- Rides include local loops, CFD (Car Free Day) sessions, and errands.
-- Enjoys tinkering with the bike (bottom bracket, crankset, cockpit) → maintenance
-  features are high-value and personal.
+- **Owner / sole user:** Muhamad Fasha Fadillah, recreational runner since 19 Nov 2026.
+- **Goal race:** Half Marathon, Jakarta Running Festival, Sat 23 Oct 2027.
+- **Deploy target:** Vercel. Keep the current URL: the Strava webhook is registered to it.
+- **Sensors:** Garmin Forerunner 55 since 13 Dec 2026 (wrist HR, cadence). Runs before
+  that have no HR. No power data in use.
 
 ---
 
@@ -103,49 +94,32 @@ well under rate limits and makes the UI fast. SWR handles client-side revalidati
 
 ---
 
-## 5. MVP Feature Scope
+## 5. Features
 
-Build these four. Nothing else ships in v1.
-
-### 5.1 Dashboard Overview
-The landing view. Headline stats:
-- Total distance, total rides, total elevation, total moving time.
-- **Current streak** (consecutive ride days).
-- **This week vs last week** (distance + ride count delta).
-
-### 5.2 Progression & Trends ⭐ (core for a beginner)
-- **Weekly distance** bar chart.
-- **Speed progression** line chart (avg speed over time).
-- **Cumulative elevation** over time.
-- **Auto-detected PRs:** longest ride, fastest avg-speed ride, biggest single-ride climb.
-
-### 5.3 Safe Ride Planner ⭐⭐ (key differentiator)
-Coaching, not just display. The rider is ramping aggressively (2.5 km → 39 km in a week),
-so this feature protects against overreach.
-- Compute a **safe weekly target** using the ~**10%-per-week** progression heuristic on
-  weekly volume.
-- Suggest **next ride distance** based on recent rolling average.
-- **Overreach warning** when actual or planned volume jumps too far above the safe curve
-  (flag injury/burnout risk). Keep tone encouraging, not alarmist.
-- **Coach brief** is deterministic (`lib/coach/rules.ts`): status, next-ride range, and
-  reasons come from planner numbers, days since last ride, and RPE. No LLM — every
-  sentence must trace back to a rule.
-
-### 5.4 Gear & Maintenance Tracker ⭐⭐ (most personal to this rider)
-- Track **distance per component/bike** (Strava gear exposes total distance per gear).
-- **Service reminders** by distance interval: chain lube every ~X km, drivetrain clean,
-  tire-pressure check, consumable wear (brake pads, chain, etc.).
-- Let the user set/adjust intervals. Show "km since last service" + "km until next".
+- **Program** (`lib/program/jrf2027.ts`): transcribed from
+  `pasa-berlari/docs/program-jrf-2027.md`, which is the source. Change that first.
+- **Coach** (`lib/coach/today.ts`): deterministic rules from the program's limits. No LLM;
+  every sentence must trace back to a rule.
+- **Matching:** runs are paired with planned sessions by distance and effort, not by
+  weekday, because the owner moves sessions around. Strength cannot be detected.
+- **Run stats** (`lib/stats/runs.ts`): pace at HR 145 (easy runs only, avg HR 135–152),
+  decoupling (easy runs of 55+ minutes only), weekly km, records.
+- **Stats stickers** (`/activities/[id]/stiker`, `lib/sticker/`): 11 layouts drawn on a
+  canvas in the browser, geometry taken from the owner's Figma frames (980 units). The
+  background and its blurred copy are exports of that file. Only the route's shape
+  reaches the browser, never coordinates. `/api/avatar` proxies the owner's Strava photo;
+  a photo picked on the device stays in localStorage and wins.
+- **Shoes** (`/gear`): km per Strava shoe. **Archive** (`/arsip`): old rides, read-only.
+  Rides never count toward any running number.
 
 ---
 
-## 6. Out of Scope (Phase 2+) — do NOT build in MVP
+## 6. Out of Scope
 
-- **Any LLM / AI API** (Gemini was removed). Coaching stays rule-based.
-- Maps / route heatmap from polylines.
-- Weather correlation (Bogor rain context).
-- Goals/milestones gamification + badges.
-- Any multi-user / public-profile features. Downloadable PR stickers are the only sharing.
+- Any LLM / AI API. Coaching stays rule-based.
+- Maps. Routes are drawn as bare shapes because the app has no login.
+- Multi-user or public-profile features.
+- Agreed for later, not built: PR stickers for runs, PWA install.
 
 ---
 
@@ -158,7 +132,7 @@ Single athlete, so no users table. Suggested tables/keys:
   `max_speed_ms`, `gear_id`, `pr_count`, `achievement_count`, `rpe` (1–10, nullable),
   raw JSON blob.
 - **gear** — `id` (Strava gear id, PK), `name`, `type`, `total_distance_m`, `retired`.
-- **maintenance** — `id`, `gear_id`, `task`, `interval_km`, `last_done_distance_m`, `notes`.
+- **maintenance** — unused since the move to running; kept for the bike data. `id`, `gear_id`, `task`, `interval_km`, `last_done_distance_m`, `notes`.
 - **sync_state** — last sync cursor/time, cached access token + `expires_at`.
 
 ---
@@ -186,11 +160,10 @@ Convert at the display layer; store raw metric values.
   of recent rides with empty RPE (and rows missing a detail payload), capped per run.
 
 ### Personal records and stickers
-- PRs are **ride-level**, computed by us (`lib/stats/records.ts`), not Strava segment
-  PRs: longest ride, most elevation, and fastest avg speed per distance bracket
-  (10–20, 20–40, 40–80, 80+ km). A ride earns a PR when it beat every earlier ride in
-  that category; the first ride in a category earns nothing. A ride keeps its PR after
-  it's beaten later.
+- Run PRs (1K, 5K, 10K, longest) live in `lib/stats/runs.ts`. The first run in a category
+  earns nothing.
+- `lib/stats/records.ts` and the sticker route below still serve **rides only**. Nothing
+  links to them now; they wait for the running sticker redesign.
 - `/api/share/pr/[rideId]/[kind]` (`kind`: distance | elevation | speed) renders a
   transparent 1080px PNG with `next/og`, laid out like Strava's PR sticker but in our
   tokens: an orange PR badge with burst lines, the record title, the value as hero, and
@@ -204,10 +177,10 @@ Convert at the display layer; store raw metric values.
 - Strava segment effort ids exceed 2^53 and are rounded by `JSON.parse` at sync time;
   never key on them if segment data is used again.
 
-### No HR / power / cadence
-Those fields will be **null/absent**. Do **not** build features that depend on
-heart-rate zones, power, or cadence. Stick to: distance, moving/elapsed time,
-avg/max speed, elevation, PRs, frequency.
+### HR and cadence
+`average_heartrate`, `max_heartrate`, `average_cadence` (one leg, so double it),
+`splits_metric`, `best_efforts` and `map` are read from `activities.raw`. HR is null for
+runs before 13 Dec 2026, so every HR feature needs a no-HR state.
 
 ---
 
@@ -249,20 +222,6 @@ SYNC_SECRET=                 # protects /api/strava/sync (cron + manual calls)
   terms — revisit before Phase 2.
 - Respect Strava brand guidelines (e.g. "Connect with Strava" button, proper attribution)
   if any auth UI is shown.
-
----
-
-## 12. Suggested Build Order
-
-1. **Scaffold** — Next.js + TS + Tailwind on Vercel; env wiring; DB connection.
-2. **Auth + sync** — OAuth one-time, token refresh helper, `/api/strava/sync`, upsert into DB.
-3. **Dashboard Overview** (5.1) reading from DB.
-4. **Progression & Trends** (5.2) with charts.
-5. **Webhook** — subscription + handler for true auto-update; keep cron as fallback.
-6. **Safe Ride Planner** (5.3).
-7. **Gear & Maintenance Tracker** (5.4).
-
-Ship 1–4 as the first usable version, then layer 5–7.
 
 ---
 

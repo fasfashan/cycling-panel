@@ -14,7 +14,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       <div className="flex min-h-[60dvh] flex-col justify-center">
         <h1 className="text-2xl font-bold">Data nggak kebaca</h1>
         <p className="mt-2 max-w-[34ch] text-[15px] leading-6 text-muted-foreground">
-          Panel ini gagal ngambil data. Ride lo tetap aman di Strava, cuma tampilannya yang belum bisa dimuat.
+          Panel ini gagal ngambil data. Data lari lo tetap aman di Strava, cuma tampilannya yang belum bisa dimuat.
         </p>
         <button
           type="button"

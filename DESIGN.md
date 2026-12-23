@@ -1,9 +1,8 @@
 # DESIGN.md
 
-Arah desain cycling-panel. Ditulis dari jawaban pemilik (Fasha) pada sesi
-tanya-jawab arah desain, 26 Oktober 2026, lalu direvisi di hari yang sama
-(gelap, terinspirasi Strava, mobile saja). Pemilik adalah penulisnya; file ini
-hanya merapikan jawaban.
+Arah desain Pasa Berlari (repo: cycling-panel). Ditulis dari jawaban pemilik
+(Fasha), 26 Oktober 2026. Direvisi 23 Desember 2026: panel pindah dari sepeda
+ke lari, dengan 4 referensi visual dari pemilik (lihat "Referensi").
 
 Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 
@@ -11,8 +10,8 @@ Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 
 ## Identitas
 
-Panel pribadi untuk satu pesepeda pemula. Tujuannya satu: tahu kondisi
-sekarang dan mau gowes apa berikutnya.
+Panel pribadi untuk satu pelari yang menuju Half Marathon JRF, 23 Oktober 2027.
+Tujuannya satu: tahu sesi hari ini dan apakah latihannya jalan.
 
 ## Karakter
 
@@ -58,11 +57,14 @@ raised    #262629   elemen di atas panel
 line      #303034   pembatas
 text      #F2F2F2   teks utama
 muted     #A3A3A8   teks sekunder
-accent    #FF6B2C   oranye: aksi, minggu ini, momen penting
+accent    #FF6B2C   oranye: sesi yang harus dilari, lari terbaru, PR
 ok        #3ECF8E   status aman
 caution   #F5B83D   status hati-hati
 rest      #F47272   status rehat dan peringatan
 ```
+
+Blok oranye penuh hanya untuk satu hal: sesi lari yang belum dikerjakan di Hari ini.
+Begitu selesai, bloknya jadi gelap dan yang oranye tinggal garis rutenya.
 
 Status tidak pernah hanya lewat warna: selalu ada label teks.
 
@@ -93,14 +95,42 @@ konteks.
 
 | Layar | Arah |
 |---|---|
-| Hari ini (`/`) | **B: Catatan pelatih.** Kalimat sebagai hero, angka jadi pendukung |
-| Rides (`/activities`) | Daftar per minggu dengan header sticky; detail ride sebagai halaman |
-| Progres (`/trends`) | Total, rekor, jarak 12 minggu, dan grafik kecepatan yang langsung kasih jawaban |
-| Garasi (`/gear`) | Odometer + perawatan diurutkan dari paling mendesak |
+| Hari ini (`/`) | Strip 7 hari, kalimat coach, lalu satu blok sesi: target sebagai hero, langkah di bawahnya |
+| Program (`/program`) | Posisi di 44 minggu, bar 4 fase, long run per minggu yang bisa diketuk, isi minggu itu |
+| Lari (`/activities`) | Daftar per minggu dengan bentuk rute; detail: rute besar, jarak, split, decoupling |
+| Progres (`/trends`) | Pace di HR 145 sebagai hero, km vs rencana, batas long run, rekor |
+| Sepatu (`/gear`) dan Arsip sepeda (`/arsip`) | Dibuka dari Progres, tidak punya tab sendiri |
 
-Disetujui pemilik dari prototype `prototypes/redesign-mobile-dark.html`.
+## Stiker statistik (`/activities/[id]/stiker`)
+
+Desain milik pemilik di Figma (section "Stiker background hijau", 980×980):
+background hijau bergaris, kartu kaca di tengah, avatar di pojok kartu. Ada 11
+stiker dengan data dan istilah yang sama seperti Strava, font Barlow Condensed.
+Background-nya ikut di gambar, jadi hasilnya tidak bergantung pada foto.
+
+- Data yang tidak ada (kalori, HR, rute) dihilangkan, bukan diisi nol
+- KM splits lebih dari 12 baris dibagi dua kolom
+- Avatar: foto yang dipilih di HP, lalu foto profil Strava, lalu tanpa avatar
+- Lokasi diketik sendiri, karena API Strava tidak memberikannya
+- Ganti warna: ekspor ulang `background.webp` dan `background-blur.webp` di `public/sticker/`
+
+## Motif identitas
+
+**Garis rute.** Bentuk lari digambar tanpa peta di belakangnya. App ini tidak
+punya login, jadi nama jalan dan patokan lokasi sengaja tidak ditampilkan.
+
+## Referensi
+
+Empat gambar dari pemilik, 23 Desember 2026. Yang diambil struktur, bukan warna:
+
+| Referensi | Yang diambil |
+|---|---|
+| Rencana 10K (ungu) | Progres program per minggu, bar rencana vs lari |
+| PACE (monokrom) | Jarak besar dengan statistik di sampingnya, bentuk rute di daftar |
+| Today / Tempo Run (lime) | Strip hari, target pace sebagai hero, urutan pemanasan–inti–pendinginan |
+| Daily activity (terang) | Satu aksen oranye di permukaan netral |
 
 ## Belum diputuskan
 
-- Set ikon: nav pakai glyph buatan sendiri (ujung kotak); ikon lain belum ada
-- Motif identitas: meter "kaset" bertingkat baru dipakai di RPE, belum dikembangkan
+- Stiker khusus PR: stiker statistik sudah ada, versi PR belum dibahas
+- PWA: rencana pemilik, belum dibuat (butuh ikon app dan manifest)

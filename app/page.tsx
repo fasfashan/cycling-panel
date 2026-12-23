@@ -1,243 +1,266 @@
 import Link from "next/link";
 
 import { AppShell } from "@/components/app-shell";
-import {
-  CassetteMeter,
-  EmptyState,
-  RideRow,
-  SectionTitle,
-  WeekChart,
-  WeekChartLegend,
-} from "@/components/panel";
-import { getToday } from "@/lib/coach/rules";
-import type { CoachStatus } from "@/lib/coach/rules";
-import { daysAgoLabel, dateFromDayIndex, fmtNum, localDateLabel, weekdayLabel } from "@/lib/format";
-import { getGearWithMaintenance, taskLabel } from "@/lib/stats/gear";
-import { JUMP_WARN, todayIndex } from "@/lib/stats/planner";
-import { getRecordBook } from "@/lib/stats/records";
+import { CheckMark, EmptyState, HeroNum, Metric, ProgressBar, SectionTitle, Steps, WeekBars } from "@/components/panel";
+import { RouteLine } from "@/components/route-line";
+import { DAY_NAMES, advise, nextRun, weekView } from "@/lib/coach/today";
+import type { Tone, WeekView } from "@/lib/coach/today";
+import { dateFromDayIndex, fmtClock, fmtKm, fmtNum, fmtPace, kmFromMeters, localDateLabel } from "@/lib/format";
+import { PROGRAM_START, RACE_DAY, TOTAL_WEEKS, weekNumber } from "@/lib/program/jrf2027";
+import type { Session } from "@/lib/program/jrf2027";
+import { getRuns, paceS } from "@/lib/stats/runs";
+import type { Run } from "@/lib/stats/runs";
 import { cn } from "@/lib/utils";
+import { todayIndex, weekdayOf } from "@/lib/week";
 
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<CoachStatus, { label: string; text: string; dot: string }> = {
-  steady: { label: "Aman", text: "text-ok", dot: "bg-ok" },
-  caution: { label: "Hati-hati", text: "text-caution", dot: "bg-caution" },
-  back_off: { label: "Rehat", text: "text-rest", dot: "bg-rest" },
-};
+const TONE: Record<Tone, string> = { ok: "text-ok", caution: "text-caution", rest: "text-rest" };
+const SHORT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-export default async function TodayPage() {
-  const [today, gears, book] = await Promise.all([getToday(), getGearWithMaintenance(), getRecordBook()]);
+function DayStrip({ view, today, selected }: { view: WeekView; today: number; selected: number }) {
+  return (
+    <nav aria-label="Hari di minggu ini" className="mt-5 grid grid-cols-7">
+      {SHORT.map((name, i) => {
+        const day = view.plan.monday + i;
+        const ran = view.runs.some((r) => r.day === day);
+        const isSelected = i === selected;
+        return (
+          <Link
+            key={name}
+            href={day === today ? "/" : `/?hari=${i}`}
+            scroll={false}
+            aria-current={isSelected ? "date" : undefined}
+            aria-label={`${DAY_NAMES[i]}, ${localDateLabel(dateFromDayIndex(day))}${ran ? ", udah lari" : ""}`}
+            className="flex min-h-[72px] flex-col items-center gap-1.5"
+          >
+            <span className="text-xs text-muted-foreground">{name}</span>
+            <span
+              className={cn(
+                "flex size-10 items-center justify-center rounded-full font-heading text-base font-semibold tabular-nums",
+                isSelected ? "bg-foreground text-background" : day === today ? "border border-foreground" : "hover:bg-raised"
+              )}
+            >
+              {dateFromDayIndex(day).getUTCDate()}
+            </span>
+            <span className={cn("h-3.5", ran ? "text-ok" : "invisible")}>
+              <CheckMark />
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
-  if (!today) {
+/** The one loud block in the app: what to go and do. */
+function SessionHero({ session }: { session: Session }) {
+  return (
+    <section aria-labelledby="session" className="mt-4 rounded-xl bg-brand p-5 text-background">
+      <h2 id="session" className="text-2xl font-bold tracking-tight">{session.title}</h2>
+      <p className="mt-6 text-sm text-background/80">{session.hero.label}</p>
+      <p className="flex items-baseline gap-2">
+        <span className="num-hero whitespace-nowrap text-[clamp(40px,12.5vw,54px)] font-semibold leading-tight">
+          <HeroNum>{session.hero.value}</HeroNum>
+        </span>
+        {session.hero.unit ? <span className="text-base font-medium">{session.hero.unit}</span> : null}
+      </p>
+      {session.targets.length > 0 ? (
+        <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-3">
+          {session.targets.map((t) => (
+            <div key={t.label}>
+              <dt className="text-xs text-background/80">{t.label}</dt>
+              <dd className="font-heading text-lg font-semibold tabular-nums">{t.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {session.steps.length > 0 ? (
+        <div className="mt-5 border-t border-background/20 pt-4">
+          <Steps steps={session.steps} onBrand />
+        </div>
+      ) : null}
+      {session.note ? <p className="mt-4 text-sm leading-6">{session.note}</p> : null}
+    </section>
+  );
+}
+
+function RunHero({ run, title }: { run: Run; title: string | null }) {
+  return (
+    <Link href={`/activities/${run.id}`} className="mt-4 block overflow-hidden rounded-xl bg-surface p-5 hover:bg-raised">
+      <span className="flex items-center gap-2 text-sm font-medium text-ok">
+        <CheckMark /> {title ? `${title} kelar` : "Lari tambahan"}
+      </span>
+      <span className="mt-4 flex items-center justify-between gap-4">
+        <span>
+          <span className="num-hero block text-[clamp(52px,17vw,68px)] font-semibold leading-[0.9]">
+            <HeroNum>{kmFromMeters(run.distanceM, 2)}</HeroNum>
+          </span>
+          <span className="mt-2 block text-sm text-muted-foreground">kilometer</span>
+        </span>
+        <RouteLine polyline={run.polyline} width={130} height={150} stroke={3} ends className="h-[150px] w-[130px] shrink-0 text-brand" />
+      </span>
+      <dl className="mt-4 grid grid-cols-3 gap-3">
+        <Metric label="Pace" value={fmtPace(paceS(run))} unit="/km" />
+        <Metric label="Waktu" value={fmtClock(run.movingTimeS)} />
+        <Metric label="HR rata-rata" value={run.avgHr ? String(Math.round(run.avgHr)) : "–"} />
+      </dl>
+    </Link>
+  );
+}
+
+function QuietSession({ session, moved, label }: { session: Session; moved?: Run; label?: string }) {
+  if (moved) {
+    return (
+      <section className="mt-4 rounded-xl bg-surface p-5">
+        <h2 className="text-2xl font-bold tracking-tight">{session.title}</h2>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+          Udah dilari hari {DAY_NAMES[weekdayOf(moved.day)]}, {kmFromMeters(moved.distanceM, 2)} km.
+        </p>
+      </section>
+    );
+  }
+  if (session.kind === "rest") {
+    return (
+      <section className="mt-4 rounded-xl bg-surface p-5">
+        <h2 className="text-3xl font-bold tracking-tight">Libur</h2>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+          Nggak ada sesi. Badan jadi kuat waktu istirahat, bukan waktu lari.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="mt-3 rounded-xl bg-surface p-5">
+      {label ? <p className="text-sm text-muted-foreground">{label}</p> : null}
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-xl font-bold tracking-tight">{session.title}</h2>
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+          {session.hero.value} {session.hero.unit}
+        </span>
+      </div>
+      <div className="mt-4">
+        <Steps steps={session.steps} />
+      </div>
+    </section>
+  );
+}
+
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ hari?: string }> }) {
+  const [{ hari }, runs] = await Promise.all([searchParams, getRuns()]);
+
+  if (runs.length === 0) {
     return (
       <AppShell>
-        <EmptyState
-          title="Belum ada ride"
-          body="Upload ride pertama lo di Strava. Begitu masuk, saran ride berikutnya muncul di sini."
-        />
+        <EmptyState title="Belum ada lari" body="Upload lari pertama lo di Strava. Begitu masuk, sesi hari ini muncul di sini." />
       </AppShell>
     );
   }
 
-  const { brief, planner, facts } = today;
-  const status = STATUS[brief.status];
-  const { nextRide } = brief;
-  const recentWeeks = planner.weeks.slice(-6);
-  const bigJumps = recentWeeks.filter((w) => w.jump !== null && w.jump > JUMP_WARN).length;
-  const usedPct = planner.safeTargetKm > 0 ? Math.min(100, (planner.currentWeekKm / planner.safeTargetKm) * 100) : 0;
-  const jump = planner.lastWeekJump;
-  const speed = facts.speed;
-  const rpe = facts.lastRideRpe;
-  const daysAgo = facts.daysSinceLastRide ?? 0;
-  // Tasks come sorted by progress (most urgent first), same order as Garasi.
-  const urgent = gears.flatMap((g) => g.tasks).find((t) => t.overdue);
-  const todayDate = dateFromDayIndex(todayIndex());
+  const today = todayIndex();
+  const week = weekNumber(today);
+  const view = weekView(week, runs);
+  const inProgram = today >= PROGRAM_START && today <= RACE_DAY + 1;
+  const todayPos = weekdayOf(today);
+  const parsed = Number(hari);
+  const selected = hari !== undefined && Number.isInteger(parsed) && parsed >= 0 && parsed <= 6 ? parsed : todayPos;
+  const day = view.plan.monday + selected;
+  const isToday = day === today;
+
+  const advice = advise(view, runs, today);
+  const dayRuns = view.runs.filter((r) => r.day === day);
+  const planned = view.plan.sessions.filter((s) => s.day === selected);
+  const sessionOf = (run: Run) => view.plan.sessions.find((s) => view.done.get(s.id)?.id === run.id)?.title ?? null;
+  const upNext = isToday ? nextRun(view, today, runs) : null;
+  const daysLeft = RACE_DAY - today;
+
+  const planKm = SHORT.map((_, i) => view.plan.sessions.filter((s) => s.day === i).reduce((n, s) => n + s.km, 0));
+  const actualKm = SHORT.map((_, i) =>
+    view.runs.filter((r) => r.day === view.plan.monday + i).reduce((n, r) => n + r.distanceM / 1000, 0)
+  );
 
   return (
     <AppShell>
-      <p className="text-sm text-muted-foreground">
-        {weekdayLabel(todayDate)}, {localDateLabel(todayDate)}
-      </p>
-      <p className={cn("mt-4 flex items-center gap-2 text-sm font-medium", status.text)}>
-        <span className={cn("size-2 rounded-full", status.dot)} aria-hidden />
-        {status.label} · {brief.primaryFocus}
-      </p>
-      <h1 className="mt-2 text-[30px] font-bold leading-[1.1] tracking-tight">{brief.headline}</h1>
-
-      <section aria-labelledby="next-ride" className="mt-6 rounded-lg bg-surface p-5">
-        <h2 id="next-ride" className="font-sans text-sm font-normal text-muted-foreground">
-          Ride berikutnya
-        </h2>
-        {nextRide.intensity === "rest" ? (
-          <p className="mt-2 font-heading text-[56px] font-bold leading-none text-rest">Libur</p>
-        ) : (
-          <>
-            <p className="mt-2 flex items-baseline">
-              <span className="num-hero text-[64px] font-semibold leading-none text-brand">
-                {nextRide.distanceKm.replace("-", "–")}
-              </span>
-              <span className="ml-2 text-lg text-muted-foreground">km</span>
-            </p>
-            <p className="mt-3 inline-flex rounded-md bg-raised px-2.5 py-1 text-sm font-medium">
-              {nextRide.intensity === "moderate" ? "Tempo sedang" : "Santai"}
-            </p>
-          </>
-        )}
-        <p className="mt-3 text-[15px] leading-6 text-muted-foreground">{nextRide.note}</p>
-      </section>
-
-      <section aria-label="Data yang dipakai buat saran" className="mt-3 grid grid-cols-2 gap-3">
-        <div className="rounded-lg bg-surface p-4">
-          <p className="text-xs text-muted-foreground">RPE ride terakhir</p>
-          {rpe !== null ? (
-            <>
-              <p className="mt-1.5 flex items-baseline gap-1">
-                <span className={cn("num-hero text-3xl font-semibold", rpe >= 8 ? "text-rest" : "text-foreground")}>
-                  {rpe}
-                </span>
-                <span className="text-sm text-muted-foreground">/10</span>
-              </p>
-              <div className="mt-2">
-                <CassetteMeter value={rpe} />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {rpe >= 8 ? "Berat" : rpe >= 6 ? "Sedang" : "Ringan"}, {daysAgoLabel(daysAgo)}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="mt-1.5 text-2xl font-semibold text-muted-foreground">Belum diisi</p>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Isi Perceived Exertion di Strava waktu save ride biar saran lebih akurat.
-              </p>
-            </>
-          )}
-        </div>
-
-        <div className="rounded-lg bg-surface p-4">
-          <p className="text-xs text-muted-foreground">Minggu lalu</p>
-          {jump ? (
-            <>
-              <p className="mt-1.5">
-                <span
-                  className={cn(
-                    "font-heading text-3xl font-bold tabular-nums",
-                    jump.jump > JUMP_WARN ? "text-caution" : "text-foreground"
-                  )}
-                >
-                  {jump.jump >= 0 ? "+" : "−"}
-                  {Math.round(Math.abs(jump.jump) * 100)}%
-                </span>
-              </p>
-              <p className="mt-2 text-xs leading-5 tabular-nums text-muted-foreground">
-                {fmtNum(jump.previousKm)} → {fmtNum(jump.lastKm)} km
-                {jump.jump > JUMP_WARN ? (
-                  <>
-                    <br />
-                    Lonjakan di atas 30%
-                  </>
-                ) : null}
-              </p>
-            </>
-          ) : (
-            <p className="mt-1.5 text-sm text-muted-foreground">Belum cukup data</p>
-          )}
-        </div>
-
-        <div className="col-span-2 rounded-lg bg-surface p-4">
-          <div className="flex items-baseline justify-between">
-            <p className="text-xs text-muted-foreground">Jatah aman minggu ini</p>
-            <p className="text-xs tabular-nums text-muted-foreground">
-              sisa <span className="font-semibold text-foreground">{fmtNum(planner.remainingKm)} km</span>
-            </p>
-          </div>
-          <p className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="num-hero text-3xl font-semibold text-brand">{fmtNum(planner.currentWeekKm)}</span>
-            <span className="text-sm tabular-nums text-muted-foreground">/ {fmtNum(planner.safeTargetKm)} km</span>
-          </p>
-          <div
-            className="mt-3 h-2 overflow-hidden rounded-full bg-raised"
-            role="progressbar"
-            aria-label="Jarak minggu ini dibanding batas aman"
-            aria-valuemin={0}
-            aria-valuemax={planner.safeTargetKm}
-            aria-valuenow={planner.currentWeekKm}
-          >
-            <div className="h-full rounded-full bg-brand" style={{ width: `${usedPct}%` }} />
-          </div>
-        </div>
-
-        {speed && Math.abs(speed.deltaKmh) >= 0.5 ? (
-          <div className="col-span-2 flex items-center justify-between rounded-lg bg-surface px-4 py-3">
-            <p className="text-sm text-muted-foreground">Kecepatan 5 ride terakhir</p>
-            <p className={cn("text-sm font-semibold tabular-nums", speed.deltaKmh < 0 ? "text-caution" : "text-ok")}>
-              {speed.deltaKmh > 0 ? "+" : "−"}
-              {fmtNum(Math.abs(speed.deltaKmh))} km/j
-            </p>
-          </div>
+      <header className="flex items-end justify-between gap-4">
+        <h1 className="text-[32px] font-bold leading-tight tracking-tight">{isToday ? "Hari ini" : DAY_NAMES[selected]}</h1>
+        {daysLeft >= 0 ? (
+          <Link href="/program" className="pb-1 text-right text-sm text-muted-foreground hover:text-foreground">
+            <span className="font-semibold tabular-nums text-foreground">{daysLeft} hari</span> lagi JRF
+          </Link>
         ) : null}
-      </section>
+      </header>
 
-      {brief.why.length > 0 || brief.watchouts.length > 0 ? (
-        <details className="group mt-3 rounded-lg border border-line">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-            Kenapa saran ini?
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="square"
-              className="text-muted-foreground transition-transform group-open:rotate-180"
-              aria-hidden
-            >
-              <path d="M4 6l4 4 4-4" />
-            </svg>
-          </summary>
-          <ul className="space-y-2 px-4 pb-4 text-sm leading-6 text-muted-foreground">
-            {brief.why.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-            {brief.watchouts.map((w) => (
-              <li key={w} className="text-caution">
-                {w}
-              </li>
-            ))}
-          </ul>
-        </details>
+      <DayStrip view={view} today={today} selected={selected} />
+
+      {isToday ? (
+        <section aria-label="Kata coach" className="mt-4">
+          <p className={cn("text-sm font-semibold", TONE[advice.tone])}>{advice.label}</p>
+          <p className="mt-1 text-[17px] leading-7">{advice.text}</p>
+          {advice.why.length > 0 ? (
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                Kenapa?
+              </summary>
+              <ul className="space-y-2 pb-3 text-sm leading-6 text-muted-foreground">
+                {advice.why.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </section>
       ) : null}
 
-      {urgent ? (
+      {dayRuns.map((run) => (
+        <RunHero key={run.id} run={run} title={sessionOf(run)} />
+      ))}
+
+      {inProgram
+        ? planned.map((s) => {
+            const done = view.done.get(s.id);
+            if (done && done.day === day) return null;
+            if (s.kind === "rest" && dayRuns.length > 0) return null;
+            if (done || s.kind === "rest") return <QuietSession key={s.id} session={s} moved={done} />;
+            const secondary = dayRuns.length > 0 || (s.kind === "strength" && planned.length > 1);
+            if (secondary) return <QuietSession key={s.id} session={s} label={day < today ? "Rencana" : "Masih ada"} />;
+            if (day < today) return <QuietSession key={s.id} session={s} label={s.kind === "strength" ? "Rencana" : "Kelewat"} />;
+            if (isToday && advice.hold && s.kind !== "strength") return <QuietSession key={s.id} session={s} label="Rencana awal, tahan dulu" />;
+            return <SessionHero key={s.id} session={s} />;
+          })
+        : null}
+
+      {upNext && upNext.day !== today ? (
         <Link
-          href="/gear"
-          className="mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-rest/40 px-4 py-3"
+          href={upNext.day < view.plan.monday + 7 ? `/?hari=${weekdayOf(upNext.day)}` : `/program?minggu=${week + 1}`}
+          className="mt-3 flex min-h-16 items-center justify-between gap-4 rounded-xl border border-line px-5 py-3 hover:bg-surface"
         >
           <span>
-            <span className="block text-sm font-medium">{taskLabel(urgent.task)} lewat jadwal</span>
-            <span className="block text-xs tabular-nums text-muted-foreground">
-              Telat {fmtNum(urgent.kmSinceService - urgent.intervalKm, 0)} km. Buka Garasi
+            <span className="block text-sm text-muted-foreground">
+              Lari berikutnya, {upNext.day === today + 1 ? "besok" : DAY_NAMES[weekdayOf(upNext.day)]}
             </span>
+            <span className="block text-[17px] font-semibold">{upNext.session.title}</span>
           </span>
-          <span className="shrink-0 text-sm font-semibold tabular-nums text-rest">
-            −{fmtNum(urgent.kmSinceService - urgent.intervalKm, 0)} km
+          <span className="shrink-0 text-right text-sm tabular-nums text-muted-foreground">
+            {upNext.session.hero.value} {upNext.session.hero.unit}
           </span>
         </Link>
       ) : null}
 
-      <SectionTitle title="Volume per minggu" aside={`${bigJumps} dari ${recentWeeks.length} minggu naik >30%`} />
-      <div className="rounded-lg bg-surface px-3 pb-3 pt-4">
-        <WeekChart weeks={recentWeeks} />
-        <WeekChartLegend />
+      <SectionTitle title={`Minggu ${week} dari ${TOTAL_WEEKS}`} aside={view.plan.phase.name} />
+      <p className="flex items-baseline gap-2">
+        <span className="num-hero text-4xl font-semibold"><HeroNum>{fmtNum(view.km)}</HeroNum></span>
+        <span className="text-sm tabular-nums text-muted-foreground">dari ±{fmtKm(view.plan.km)} km</span>
+      </p>
+      <div className="mt-3">
+        <ProgressBar value={view.km} max={view.plan.km} label="Jarak minggu ini dibanding rencana" />
       </div>
-
-      {facts.lastRide ? (
-        <>
-          <SectionTitle title="Ride terakhir" />
-          <RideRow ride={facts.lastRide} card prCount={book.byRide.get(facts.lastRide.id)?.length ?? 0} />
-        </>
-      ) : null}
+      <div className="mt-8">
+        <WeekBars plan={planKm} actual={actualKm} today={todayPos} />
+      </div>
+      <p className="mt-4 flex gap-5 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-muted-foreground/45" />Rencana</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-brand" />Lari lo</span>
+      </p>
     </AppShell>
   );
 }

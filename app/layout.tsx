@@ -10,7 +10,7 @@ const hankenGrotesk = Hanken_Grotesk({
   display: "swap",
 });
 
-// Display / headings: engineered, slightly mechanical (fits a bike tinkerer)
+// Display / headings: engineered, slightly mechanical
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-heading",
@@ -25,9 +25,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pasa Bersepeda",
+  title: "Pasa Berlari",
   description:
-    "Panel gowes pribadi: saran ride berikutnya, progres, dan perawatan sepeda, otomatis dari Strava.",
+    "Panel lari pribadi: sesi hari ini, program menuju Half Marathon JRF 2027, dan progres dari Strava.",
 };
 
 export const viewport: Viewport = {

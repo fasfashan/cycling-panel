@@ -41,7 +41,8 @@ export function toGearRow(g: StravaGear): NewGear {
   return {
     id: g.id,
     name,
-    type: "bike",
+    // Strava prefixes shoe ids with "g" and bike ids with "b".
+    type: g.id.startsWith("g") ? "shoe" : "bike",
     totalDistanceM: g.distance ?? 0,
     primary: g.primary ?? false,
     retired: g.retired ?? false,

@@ -1,18 +1,10 @@
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import { activities, gear } from "@/lib/db/schema";
 import type { Activity, Gear } from "@/lib/db/schema";
 
 export type ActivityWithGear = Activity & { gear: Gear | null };
-
-export async function getAllActivities(): Promise<Activity[]> {
-  const db = getDb();
-  return (await db
-    .select()
-    .from(activities)
-    .orderBy(desc(activities.startDate))) as Activity[];
-}
 
 export async function getActivityById(
   id: number

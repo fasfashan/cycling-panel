@@ -1,5 +1,5 @@
 import { getAccessToken } from "./auth";
-import type { StravaActivity, StravaGear } from "./types";
+import type { StravaActivity, StravaAthlete, StravaGear } from "./types";
 
 const API_BASE = "https://www.strava.com/api/v3";
 
@@ -63,4 +63,9 @@ export function getActivity(id: number) {
 /** Fetch gear detail (total distance, name) by Strava gear id. */
 export function getGear(id: string) {
   return stravaGet<StravaGear>(`/gear/${id}`);
+}
+
+/** The connected athlete, used for their profile photo. */
+export function getAthlete() {
+  return stravaGet<StravaAthlete>("/athlete");
 }

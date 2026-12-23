@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
+type NavItem = { href: string; label: string; icon: React.ReactNode; also?: string[] };
+
 // Hand-drawn square-cap glyphs (not a stock icon set); the label carries the meaning.
-const nav = [
+const nav: NavItem[] = [
   {
     href: "/",
     label: "Hari ini",
@@ -18,19 +20,9 @@ const nav = [
       </>
     ),
   },
-  { href: "/activities", label: "Rides", icon: <path d="M5 7h14M5 12h14M5 17h9" /> },
-  { href: "/trends", label: "Progres", icon: <path d="M5 19V13M10 19V9M15 19V11M20 19V5" /> },
-  {
-    href: "/gear",
-    label: "Garasi",
-    icon: (
-      <>
-        <circle cx="7" cy="15" r="3.5" />
-        <circle cx="17" cy="15" r="3.5" />
-        <path d="M7 15l4-6h5l1 6M11 9l-1-2H8" />
-      </>
-    ),
-  },
+  { href: "/program", label: "Program", icon: <path d="M4 19h4v-4h4v-4h4V7h4" /> },
+  { href: "/activities", label: "Lari", icon: <path d="M5 18c0-5 4-3 6-6s-2-7 4-7 4 5 4 9" /> },
+  { href: "/trends", label: "Progres", icon: <path d="M5 19V13M10 19V9M15 19V11M20 19V5" />, also: ["/gear", "/arsip"] },
 ];
 
 /**
@@ -42,23 +34,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative mx-auto min-h-dvh w-full max-w-[430px] bg-background">
-      <header className="sticky top-0 z-20 flex h-14 items-center border-b border-line bg-background/95 px-4 backdrop-blur">
-        <Link href="/" className="font-heading text-[17px] font-semibold tracking-tight">
-          Pasa Bersepeda
-        </Link>
-      </header>
-
-      <main className="view-enter px-4 pb-[calc(64px+24px+env(safe-area-inset-bottom))] pt-5">
+      <main className="view-enter px-4 pb-[calc(64px+24px+env(safe-area-inset-bottom))] pt-[calc(20px+env(safe-area-inset-top))]">
         {children}
       </main>
 
       <nav
         aria-label="Navigasi utama"
-        className="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-line bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-line bg-background pb-[env(safe-area-inset-bottom)]"
       >
         <ul className="grid h-16 grid-cols-4">
-          {nav.map(({ href, label, icon }) => {
-            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          {nav.map(({ href, label, icon, also = [] }) => {
+            const active = href === "/" ? pathname === "/" : [href, ...also].some((p) => pathname.startsWith(p));
             return (
               <li key={href}>
                 <Link
@@ -66,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex h-full flex-col items-center justify-center gap-1 text-[11px]",
-                    active ? "font-semibold text-brand" : "text-muted-foreground hover:text-foreground"
+                    active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <svg

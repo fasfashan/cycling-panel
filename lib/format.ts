@@ -77,3 +77,23 @@ export function localDayIndex(d: Date): number {
     Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86_400_000
   );
 }
+
+/** Seconds per km → "7:23". */
+export function fmtPace(secondsPerKm: number): string {
+  const s = Math.round(secondsPerKm);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Seconds → "37:17" or "1:19:12". */
+export function fmtClock(seconds: number): string {
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** Whole numbers without decimals, the rest with one: 10 → "10", 5.5 → "5,5". */
+export function fmtKm(km: number): string {
+  return fmtNum(km, Number.isInteger(Math.round(km * 10) / 10) ? 0 : 1);
+}
